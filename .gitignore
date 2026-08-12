@@ -1,0 +1,21 @@
+# Dependencies and builds
+node_modules/
+dist/
+.next/
+.vinext/
+.wrangler/
+coverage/
+
+# Local configuration and credentials
+.env
+.env.*.local
+!.env.example
+*.pem
+*serviceAccount*.json
+
+# Logs and editor files
+*.log
+.DS_Store
+.idea/
+.vscode/
+
