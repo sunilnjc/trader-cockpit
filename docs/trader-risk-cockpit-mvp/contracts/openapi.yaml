@@ -1,0 +1,916 @@
+openapi: 3.1.0
+info:
+  title: Trader Risk Cockpit API
+  version: 0.1.0
+  description: Read-only Hyperliquid trading analytics weekend MVP.
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Local development
+security:
+  - firebaseBearer: []
+tags:
+  - name: System
+    description: Service health and operational status.
+  - name: Connections
+    description: Read-only exchange account connections.
+  - name: Sync
+    description: Exchange history synchronization runs.
+  - name: Analytics
+    description: Calculated performance and risk summaries.
+  - name: Trades
+    description: Normalized closed-trade exploration.
+paths:
+  /health:
+    get:
+      tags: [System]
+      operationId: getHealth
+      summary: Check service liveness
+      security: []
+      responses:
+        "200":
+          description: Service is alive.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Health"
+        "429":
+          description: Product-level request limit reached.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /connections/hyperliquid/preview:
+    post:
+      tags: [Connections]
+      operationId: previewHyperliquidConnection
+      summary: Preview a public Hyperliquid account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreviewHyperliquidConnectionRequest"
+      responses:
+        "200":
+          description: Public account preview.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/HyperliquidConnectionPreview"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/UpstreamUnavailable"
+  /connections/hyperliquid:
+    post:
+      tags: [Connections]
+      operationId: createHyperliquidConnection
+      summary: Create a Hyperliquid wallet connection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateHyperliquidConnectionRequest"
+      responses:
+        "201":
+          description: Connection created.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Connection"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /connections:
+    get:
+      tags: [Connections]
+      operationId: listConnections
+      summary: List the caller's active connections
+      responses:
+        "200":
+          description: Active connections owned by the caller.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Connection"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /connections/{connectionId}:
+    parameters:
+      - $ref: "#/components/parameters/ConnectionId"
+    get:
+      tags: [Connections]
+      operationId: getConnection
+      summary: Get one owned connection
+      responses:
+        "200":
+          description: Connection owned by the caller.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Connection"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [Connections]
+      operationId: updateConnection
+      summary: Rename an owned connection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateConnectionRequest"
+      responses:
+        "200":
+          description: Updated connection.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/Connection"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Connections]
+      operationId: deleteConnection
+      summary: Soft-delete an owned connection
+      responses:
+        "204":
+          description: Connection soft deleted.
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /connections/{connectionId}/sync:
+    parameters:
+      - $ref: "#/components/parameters/ConnectionId"
+    post:
+      tags: [Sync]
+      operationId: startConnectionSync
+      summary: Start an idempotent connection sync
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: false
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartSyncRequest"
+      responses:
+        "202":
+          description: Sync accepted or an idempotent prior run returned.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/SyncRun"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /sync-runs/{syncRunId}:
+    get:
+      tags: [Sync]
+      operationId: getSyncRun
+      summary: Get synchronization progress
+      parameters:
+        - in: path
+          name: syncRunId
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: Current run status.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/SyncRun"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /dashboard/summary:
+    get:
+      tags: [Analytics]
+      operationId: getDashboardSummary
+      summary: Get calculated dashboard analytics
+      parameters:
+        - $ref: "#/components/parameters/ConnectionIdQuery"
+        - in: query
+          name: period
+          schema:
+            $ref: "#/components/schemas/AnalysisPeriod"
+            default: 30d
+      responses:
+        "200":
+          description: Calculated dashboard, insights, and data quality.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/DashboardSummary"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /trades:
+    get:
+      tags: [Trades]
+      operationId: listTrades
+      summary: List normalized closed trades
+      parameters:
+        - $ref: "#/components/parameters/ConnectionIdQuery"
+        - in: query
+          name: from
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: to
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: symbol
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 40
+        - in: query
+          name: side
+          schema:
+            type: string
+            enum: [long, short]
+        - in: query
+          name: result
+          schema:
+            type: string
+            enum: [win, loss, breakeven]
+        - in: query
+          name: timeBucket
+          schema:
+            type: string
+            enum: [0-4, 4-8, 8-12, 12-16, 16-20, 20-24]
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - in: query
+          name: cursor
+          schema:
+            type: string
+            maxLength: 1000
+      responses:
+        "200":
+          description: Cursor-paginated closed trades.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TradeListItem"
+                  meta:
+                    $ref: "#/components/schemas/CollectionMeta"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /trades/{tradeId}:
+    get:
+      tags: [Trades]
+      operationId: getTrade
+      summary: Get one closed trade with evidence
+      parameters:
+        - in: path
+          name: tradeId
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "200":
+          description: Closed trade with fill and ledger evidence.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/TradeDetail"
+        "404":
+          $ref: "#/components/responses/NotFound"
+components:
+  securitySchemes:
+    firebaseBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: Firebase-ID-Token
+  parameters:
+    ConnectionId:
+      in: path
+      name: connectionId
+      required: true
+      schema:
+        $ref: "#/components/schemas/Id"
+    ConnectionIdQuery:
+      in: query
+      name: connectionId
+      required: true
+      schema:
+        $ref: "#/components/schemas/Id"
+  responses:
+    BadRequest:
+      description: Request validation failed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Unauthorized:
+      description: Authentication is missing or invalid.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    NotFound:
+      description: Resource not found or not owned by caller.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Conflict:
+      description: Resource or synchronization state conflicts.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    UpstreamUnavailable:
+      description: Exchange is unavailable or rate limited.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+  schemas:
+    Id:
+      type: string
+      minLength: 1
+      maxLength: 100
+    DecimalString:
+      type: string
+      pattern: "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+      examples: ["1245.50", "-12.75", "0"]
+    WalletAddress:
+      type: string
+      pattern: "^0x[a-fA-F0-9]{40}$"
+    AnalysisPeriod:
+      type: string
+      enum: [7d, 30d, 90d, all]
+    SuccessEnvelope:
+      type: object
+      required: [data, meta]
+      properties:
+        data: {}
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+    ResponseMeta:
+      type: object
+      required: [requestId]
+      properties:
+        requestId:
+          type: string
+    CollectionMeta:
+      allOf:
+        - $ref: "#/components/schemas/ResponseMeta"
+        - type: object
+          required: [hasMore]
+          properties:
+            nextCursor:
+              type: [string, "null"]
+            hasMore:
+              type: boolean
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable, requestId]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            retryable:
+              type: boolean
+            details:
+              type: object
+              additionalProperties: true
+            requestId:
+              type: string
+    Health:
+      type: object
+      required: [status, version, time]
+      properties:
+        status:
+          type: string
+          const: ok
+        version:
+          type: string
+        time:
+          type: string
+          format: date-time
+    PreviewHyperliquidConnectionRequest:
+      type: object
+      additionalProperties: false
+      required: [walletAddress]
+      properties:
+        walletAddress:
+          $ref: "#/components/schemas/WalletAddress"
+    CreateHyperliquidConnectionRequest:
+      type: object
+      additionalProperties: false
+      required: [walletAddress]
+      properties:
+        walletAddress:
+          $ref: "#/components/schemas/WalletAddress"
+        label:
+          type: string
+          minLength: 1
+          maxLength: 40
+          default: Hyperliquid
+    UpdateConnectionRequest:
+      type: object
+      additionalProperties: false
+      required: [label]
+      properties:
+        label:
+          type: string
+          minLength: 1
+          maxLength: 40
+    HyperliquidConnectionPreview:
+      type: object
+      required: [walletAddress, accountValue, openPositionCount, mostRecentActivityAt]
+      properties:
+        walletAddress:
+          $ref: "#/components/schemas/WalletAddress"
+        accountValue:
+          $ref: "#/components/schemas/DecimalString"
+        openPositionCount:
+          type: integer
+          minimum: 0
+        mostRecentActivityAt:
+          type: [string, "null"]
+          format: date-time
+    Connection:
+      type: object
+      required:
+        - id
+        - exchange
+        - label
+        - walletAddress
+        - status
+        - coverage
+        - lastSyncAt
+        - lastSuccessfulSyncAt
+        - lastError
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        exchange:
+          type: string
+          enum: [hyperliquid, binance_csv, binance_api]
+        label:
+          type: string
+        walletAddress:
+          oneOf:
+            - $ref: "#/components/schemas/WalletAddress"
+            - type: "null"
+        status:
+          type: string
+          enum: [active, error]
+        coverage:
+          $ref: "#/components/schemas/ConnectionCoverage"
+        lastSyncAt:
+          type: [string, "null"]
+          format: date-time
+        lastSuccessfulSyncAt:
+          type: [string, "null"]
+          format: date-time
+        lastError:
+          oneOf:
+            - $ref: "#/components/schemas/ConnectionError"
+            - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ConnectionCoverage:
+      type: object
+      required: [from, to, limitedBySource]
+      properties:
+        from:
+          type: [string, "null"]
+          format: date-time
+        to:
+          type: [string, "null"]
+          format: date-time
+        limitedBySource:
+          type: boolean
+    ConnectionError:
+      type: object
+      required: [code, message, at]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        at:
+          type: string
+          format: date-time
+    StartSyncRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        mode:
+          type: string
+          enum: [incremental, full]
+          default: incremental
+    SyncRun:
+      type: object
+      required:
+        - id
+        - connectionId
+        - status
+        - stage
+        - progress
+        - counts
+        - warnings
+        - error
+        - startedAt
+        - finishedAt
+        - createdAt
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        connectionId:
+          $ref: "#/components/schemas/Id"
+        status:
+          type: string
+          enum: [queued, running, succeeded, partial, failed]
+        stage:
+          type: string
+          enum: [queued, fills, funding, positions, normalize, reconcile, done]
+        progress:
+          type: object
+          required: [completed, total]
+          properties:
+            completed:
+              type: integer
+              minimum: 0
+            total:
+              type: integer
+              minimum: 1
+        counts:
+          type: object
+          required: [received, inserted, duplicates, normalized]
+          properties:
+            received: { type: integer, minimum: 0 }
+            inserted: { type: integer, minimum: 0 }
+            duplicates: { type: integer, minimum: 0 }
+            normalized: { type: integer, minimum: 0 }
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/Warning"
+        error:
+          oneOf:
+            - type: object
+              required: [code, message, retryable]
+              properties:
+                code: { type: string }
+                message: { type: string }
+                retryable: { type: boolean }
+            - type: "null"
+        startedAt:
+          type: [string, "null"]
+          format: date-time
+        finishedAt:
+          type: [string, "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+    Warning:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+    MetricValue:
+      type: object
+      required: [value, previousValue, changePercent]
+      properties:
+        value:
+          oneOf:
+            - $ref: "#/components/schemas/DecimalString"
+            - type: "null"
+        previousValue:
+          oneOf:
+            - $ref: "#/components/schemas/DecimalString"
+            - type: "null"
+        changePercent:
+          oneOf:
+            - $ref: "#/components/schemas/DecimalString"
+            - type: "null"
+    DashboardMetrics:
+      type: object
+      required:
+        - grossRealizedPnl
+        - netRealizedPnl
+        - fees
+        - funding
+        - rebates
+        - winRatePercent
+        - closedTradeCount
+        - winningTradeCount
+        - losingTradeCount
+        - averageWin
+        - averageLoss
+        - profitFactor
+        - maxDrawdownAmount
+        - maxDrawdownPercent
+      properties:
+        grossRealizedPnl: { $ref: "#/components/schemas/MetricValue" }
+        netRealizedPnl: { $ref: "#/components/schemas/MetricValue" }
+        fees: { $ref: "#/components/schemas/MetricValue" }
+        funding: { $ref: "#/components/schemas/MetricValue" }
+        rebates: { $ref: "#/components/schemas/MetricValue" }
+        winRatePercent: { $ref: "#/components/schemas/MetricValue" }
+        closedTradeCount: { type: integer, minimum: 0 }
+        winningTradeCount: { type: integer, minimum: 0 }
+        losingTradeCount: { type: integer, minimum: 0 }
+        averageWin:
+          oneOf: [{ $ref: "#/components/schemas/DecimalString" }, { type: "null" }]
+        averageLoss:
+          oneOf: [{ $ref: "#/components/schemas/DecimalString" }, { type: "null" }]
+        profitFactor:
+          oneOf: [{ $ref: "#/components/schemas/DecimalString" }, { type: "null" }]
+        maxDrawdownAmount:
+          oneOf: [{ $ref: "#/components/schemas/DecimalString" }, { type: "null" }]
+        maxDrawdownPercent:
+          oneOf: [{ $ref: "#/components/schemas/DecimalString" }, { type: "null" }]
+    PerformancePoint:
+      type: object
+      required: [at, dailyNetRealizedPnl, cumulativeNetRealizedPnl, accountEquity, eventCount, complete]
+      properties:
+        at: { type: string, format: date-time }
+        dailyNetRealizedPnl: { $ref: "#/components/schemas/DecimalString" }
+        cumulativeNetRealizedPnl: { $ref: "#/components/schemas/DecimalString" }
+        accountEquity:
+          oneOf: [{ $ref: "#/components/schemas/DecimalString" }, { type: "null" }]
+        eventCount: { type: integer, minimum: 0 }
+        complete: { type: boolean }
+    CostBreakdown:
+      type: object
+      required: [fees, fundingPaid, fundingReceived, rebates, netCost, percentOfPositiveGrossPnl]
+      properties:
+        fees: { $ref: "#/components/schemas/DecimalString" }
+        fundingPaid: { $ref: "#/components/schemas/DecimalString" }
+        fundingReceived: { $ref: "#/components/schemas/DecimalString" }
+        rebates: { $ref: "#/components/schemas/DecimalString" }
+        netCost: { $ref: "#/components/schemas/DecimalString" }
+        percentOfPositiveGrossPnl:
+          oneOf: [{ $ref: "#/components/schemas/DecimalString" }, { type: "null" }]
+    BreakdownRow:
+      type: object
+      required: [key, label, closedTradeCount, netRealizedPnl, winRatePercent, fees]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        closedTradeCount: { type: integer, minimum: 0 }
+        netRealizedPnl: { $ref: "#/components/schemas/DecimalString" }
+        winRatePercent:
+          oneOf: [{ $ref: "#/components/schemas/DecimalString" }, { type: "null" }]
+        fees: { $ref: "#/components/schemas/DecimalString" }
+    Insight:
+      type: object
+      required: [id, ruleId, severity, title, explanation, evidence, filterQuery]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        ruleId: { type: string }
+        severity: { type: string, enum: [watch, important, positive] }
+        title: { type: string }
+        explanation: { type: string }
+        evidence:
+          type: object
+          required: [sampleSize, values]
+          properties:
+            sampleSize: { type: integer, minimum: 0 }
+            values:
+              type: object
+              additionalProperties:
+                $ref: "#/components/schemas/DecimalString"
+        filterQuery:
+          type: [string, "null"]
+    DataQuality:
+      type: object
+      required: [status, coverageFrom, coverageTo, limitedBySource, lastSuccessfulSyncAt, warnings]
+      properties:
+        status: { type: string, enum: [complete, partial, stale, syncing] }
+        coverageFrom: { type: [string, "null"], format: date-time }
+        coverageTo: { type: [string, "null"], format: date-time }
+        limitedBySource: { type: boolean }
+        lastSuccessfulSyncAt: { type: [string, "null"], format: date-time }
+        warnings:
+          type: array
+          items:
+            allOf:
+              - $ref: "#/components/schemas/Warning"
+              - type: object
+                required: [affectedMetrics]
+                properties:
+                  affectedMetrics:
+                    type: array
+                    items: { type: string }
+    DashboardSummary:
+      type: object
+      required:
+        - connectionId
+        - period
+        - metrics
+        - performanceSeries
+        - costs
+        - breakdowns
+        - insights
+        - dataQuality
+        - calculatedAt
+        - calculatorVersion
+      properties:
+        connectionId: { $ref: "#/components/schemas/Id" }
+        period:
+          type: object
+          required: [key, from, to, timezone]
+          properties:
+            key: { $ref: "#/components/schemas/AnalysisPeriod" }
+            from: { type: string, format: date-time }
+            to: { type: string, format: date-time }
+            timezone: { type: string }
+        metrics: { $ref: "#/components/schemas/DashboardMetrics" }
+        performanceSeries:
+          type: array
+          items: { $ref: "#/components/schemas/PerformancePoint" }
+        costs: { $ref: "#/components/schemas/CostBreakdown" }
+        breakdowns:
+          type: object
+          required: [bySymbol, byTimeBucket, byDayOfWeek]
+          properties:
+            bySymbol:
+              type: array
+              items: { $ref: "#/components/schemas/BreakdownRow" }
+            byTimeBucket:
+              type: array
+              items: { $ref: "#/components/schemas/BreakdownRow" }
+            byDayOfWeek:
+              type: array
+              items: { $ref: "#/components/schemas/BreakdownRow" }
+        insights:
+          type: array
+          items: { $ref: "#/components/schemas/Insight" }
+        dataQuality: { $ref: "#/components/schemas/DataQuality" }
+        calculatedAt: { type: string, format: date-time }
+        calculatorVersion: { type: integer, minimum: 1 }
+    TradeListItem:
+      type: object
+      required:
+        - id
+        - connectionId
+        - symbol
+        - side
+        - openedAt
+        - closedAt
+        - quantity
+        - notional
+        - averageEntryPrice
+        - averageExitPrice
+        - grossRealizedPnl
+        - fees
+        - allocatedFunding
+        - netResult
+        - result
+        - fillCount
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        connectionId: { $ref: "#/components/schemas/Id" }
+        symbol: { type: string }
+        side: { type: string, enum: [long, short] }
+        openedAt: { type: string, format: date-time }
+        closedAt: { type: string, format: date-time }
+        quantity: { $ref: "#/components/schemas/DecimalString" }
+        notional: { $ref: "#/components/schemas/DecimalString" }
+        averageEntryPrice: { $ref: "#/components/schemas/DecimalString" }
+        averageExitPrice: { $ref: "#/components/schemas/DecimalString" }
+        grossRealizedPnl: { $ref: "#/components/schemas/DecimalString" }
+        fees: { $ref: "#/components/schemas/DecimalString" }
+        allocatedFunding:
+          oneOf: [{ $ref: "#/components/schemas/DecimalString" }, { type: "null" }]
+        netResult: { $ref: "#/components/schemas/DecimalString" }
+        result: { type: string, enum: [win, loss, breakeven] }
+        fillCount: { type: integer, minimum: 1 }
+    TradeDetail:
+      allOf:
+        - $ref: "#/components/schemas/TradeListItem"
+        - type: object
+          required: [fills, ledgerComponents]
+          properties:
+            fills:
+              type: array
+              items:
+                type: object
+                required: [sourceEventId, occurredAt, direction, quantity, price, notional, fee, isMaker]
+                properties:
+                  sourceEventId: { type: string }
+                  occurredAt: { type: string, format: date-time }
+                  direction: { type: string }
+                  quantity: { $ref: "#/components/schemas/DecimalString" }
+                  price: { $ref: "#/components/schemas/DecimalString" }
+                  notional: { $ref: "#/components/schemas/DecimalString" }
+                  fee: { $ref: "#/components/schemas/DecimalString" }
+                  isMaker: { type: [boolean, "null"] }
+            ledgerComponents:
+              type: array
+              items:
+                type: object
+                required: [type, amount, occurredAt, sourceEventId]
+                properties:
+                  type: { type: string, enum: [realized_pnl, fee, funding, rebate] }
+                  amount: { $ref: "#/components/schemas/DecimalString" }
+                  occurredAt: { type: string, format: date-time }
+                  sourceEventId: { type: string }
