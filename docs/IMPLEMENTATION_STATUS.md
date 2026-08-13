@@ -10,6 +10,7 @@
 - Hyperliquid connection preview, confirmation, and initial synchronization flow.
 - Connections list, sync, add, and remove interactions.
 - Complete, syncing, partial-history, stale, backend-offline, and empty-wallet states.
+- Practical Learning Lab with fictional scenarios, a live paper-trade P&L calculator, rule-based plan coaching, a plain-language glossary, and a device-local practice journal.
 - Keyboard focus, semantic status announcements, reduced-motion handling, and textual chart support.
 - Social preview image and finished product metadata.
 
@@ -92,10 +93,14 @@ Do not send secrets through source control. Use the selected hosting provider's 
 4. Test a representative real wallet and manually reconcile several closed fills.
 5. Promote `Development` to `Release` only after the staging checklist passes.
 
+The complete scope and acceptance checklist for this milestone are in `docs/NEXT_MVP.md`.
+
 ## Deliberate MVP limitations
 
 - The server queue is process-local, so production horizontal scaling needs a durable worker/queue.
 - HTTP history is limited to the configured lookback and the exchange's available history.
 - One non-zero `closedPnl` fill currently becomes one closed-trade record; multi-fill episode grouping and funding allocation are the next ledger iteration.
 - The UI sign-in interaction is a demonstration until Firebase client configuration is supplied.
+- Learning Lab verdicts evaluate plan completeness, position sizing, account risk, and reward-to-risk. They do not predict market direction or label a trade as guaranteed to win.
+- The practice journal is intentionally browser-local in this cut; it is not synchronized between devices.
 - Previous-period comparison, user-timezone grouping, WebSockets, scheduled sync, Binance, CSV import, reports, and LLM narratives are not in this cut.

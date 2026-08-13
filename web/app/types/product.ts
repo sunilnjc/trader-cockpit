@@ -1,4 +1,4 @@
-export type AppView = "overview" | "trades" | "connections";
+export type AppView = "overview" | "learn" | "trades" | "connections";
 
 export type AnalysisPeriod = "7d" | "30d" | "90d" | "all";
 

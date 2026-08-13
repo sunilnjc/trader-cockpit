@@ -21,6 +21,7 @@ test("server-renders the Trader Cockpit application", async () => {
   assert.match(html, /<title>Trading review · Trader Cockpit<\/title>/i);
   assert.match(html, /Trader Cockpit/);
   assert.match(html, /Trading review/);
+  assert.match(html, /Learning Lab/);
   assert.match(html, /Net realized P&amp;L/);
   assert.doesNotMatch(html, /codex-preview|Your site is taking shape|react-loading-skeleton/i);
 });

@@ -5,6 +5,7 @@ const defaults = { fill: "none", viewBox: "0 0 24 24", stroke: "currentColor", s
 
 export function GridIcon({ size = 20, ...props }: IconProps) { return <svg {...defaults} width={size} height={size} {...props}><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>; }
 export function TradesIcon({ size = 20, ...props }: IconProps) { return <svg {...defaults} width={size} height={size} {...props}><path d="M4 17V8m0 0L1.8 10.2M4 8l2.2 2.2M20 7v9m0 0-2.2-2.2M20 16l2.2-2.2M9 5h6M9 12h6M9 19h6"/></svg>; }
+export function BookIcon({ size = 20, ...props }: IconProps) { return <svg {...defaults} width={size} height={size} {...props}><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11v16H6.5A2.5 2.5 0 0 0 4 21.5v-16Z"/><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H13v16h4.5a2.5 2.5 0 0 1 2.5 2.5v-16Z"/></svg>; }
 export function LinkIcon({ size = 20, ...props }: IconProps) { return <svg {...defaults} width={size} height={size} {...props}><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7.1 7.1l1.1-1.1"/></svg>; }
 export function RefreshIcon({ size = 18, ...props }: IconProps) { return <svg {...defaults} width={size} height={size} {...props}><path d="M20 6v5h-5"/><path d="M18.5 15A8 8 0 1 1 19 8.5L20 11"/></svg>; }
 export function ChevronDown({ size = 16, ...props }: IconProps) { return <svg {...defaults} width={size} height={size} {...props}><path d="m7 10 5 5 5-5"/></svg>; }

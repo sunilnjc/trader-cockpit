@@ -5,7 +5,8 @@ import { productApi } from "../../lib/api-client";
 import { allSymbols, createMockDashboard, mockConnection, mockTrades } from "../../lib/mock-data";
 import { cn, formatCurrency, periodLabel, relativeTime, shortenAddress } from "../../lib/format";
 import type { AnalysisPeriod, AppView, BreakdownRow, Connection, ConnectionPreview, DashboardData, DataQualityState, SyncRun, Trade, TradeFilterPreset, TradeFilters } from "../../types/product";
-import { AlertIcon, ArrowUpRight, CheckIcon, ChevronDown, CloseIcon, EyeIcon, FilterIcon, GridIcon, LinkIcon, LogoMark, MoreIcon, RefreshIcon, SearchIcon, SparkIcon, TradesIcon, WalletIcon } from "./Icons";
+import { AlertIcon, ArrowUpRight, BookIcon, CheckIcon, ChevronDown, CloseIcon, EyeIcon, FilterIcon, GridIcon, LinkIcon, LogoMark, MoreIcon, RefreshIcon, SearchIcon, SparkIcon, TradesIcon, WalletIcon } from "./Icons";
+import { LearningLab } from "./LearningLab";
 import { PerformanceChart } from "./PerformanceChart";
 import { TradeDrawer, TradeTable } from "./TradeTable";
 import styles from "./product.module.css";
@@ -115,6 +116,7 @@ export default function ProductApp() {
         <div className={styles.brand}><LogoMark className={styles.logoMark}/><span>Trader Cockpit</span></div>
         <nav className={styles.nav} aria-label="Primary navigation">
           <button className={cn(styles.navItem, view === "overview" && styles.navActive)} onClick={() => navigate("overview")}><GridIcon/><span>Overview</span></button>
+          <button className={cn(styles.navItem, view === "learn" && styles.navActive)} onClick={() => navigate("learn")}><BookIcon/><span>Learning Lab</span><em>New</em></button>
           <button className={cn(styles.navItem, view === "trades" && styles.navActive)} onClick={() => navigate("trades")}><TradesIcon/><span>Trades</span><em>{mockTrades.length}</em></button>
           <button className={cn(styles.navItem, view === "connections" && styles.navActive)} onClick={() => navigate("connections")}><LinkIcon/><span>Connections</span></button>
         </nav>
@@ -138,6 +140,7 @@ export default function ProductApp() {
 
         <main id="main-content" className={styles.main}>
           {view === "overview" && <Dashboard dashboard={dashboard} period={period} setPeriod={setPeriod} quality={qualityOverride} onSync={startSync} onSelectTrade={setSelectedTrade} onReviewTrades={(preset) => navigate("trades", preset)} />}
+          {view === "learn" && <LearningLab />}
           {view === "trades" && <TradesPage connectionId={connection.id} preset={tradePreset} onSelectTrade={setSelectedTrade}/>} 
           {view === "connections" && <ConnectionsPage connection={connection} onSync={startSync} onAdd={() => setAddOpen(true)} onRemove={async () => { await productApi.removeConnection(connection.id); setConnection(null); }}/>} 
         </main>
